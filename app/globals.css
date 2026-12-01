@@ -117,9 +117,10 @@ a:focus-visible, button:focus-visible { outline: 1px dashed var(--wood); outline
 
 /* blog */
 .page-texture {
-  position: fixed; inset: 0; z-index: -1; overflow: hidden; margin: 0;
+  position: fixed; inset: 0; z-index: 0; overflow: hidden; margin: 0; pointer-events: none;
   color: var(--texture); font-size: 15px; line-height: var(--lh); white-space: pre;
 }
+.page-texture + * { position: relative; z-index: 1; }
 .board {
   background: var(--board); border: 1px dashed var(--wood);
   outline: 4px solid var(--ground);
