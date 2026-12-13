@@ -33,10 +33,11 @@ export default function TreeWorld({ html, signs, stations }: { html: string; sig
   const font = phone ? baseFont * Math.min(1.3, (vw - 24) / (st.fit * CW * baseFont)) : baseFont;
 
   const [drag, setDrag] = useState({ x: 0, y: 0 });
-  const [dragging, setDragging] = useState(false);
-  const dragRef = useRef<{ sx: number; sy: number; ox: number; oy: number } | null>(null);
+  const dragRef = useRef<{ sx: number; sy: number; ox: number; oy: number; x: number; y: number; active: boolean } | null>(null);
   const worldRef = useRef<HTMLDivElement>(null);
 
+  // is-ready / is-dragging are toggled on the DOM directly; keep className static so a
+  // re-render never strips is-ready (which would drop the world to opacity 0).
   // First paint lands on the right branch with no pan, then motion turns on.
   useEffect(() => {
     const el = worldRef.current;
@@ -45,6 +46,9 @@ export default function TreeWorld({ html, signs, stations }: { html: string; sig
   }, []);
 
   const go = useCallback((id: string) => {
+    dragRef.current = null;
+    worldRef.current?.style.setProperty("--drag-x", "0px");
+    worldRef.current?.style.setProperty("--drag-y", "0px");
     setDrag({ x: 0, y: 0 });
     const url = id === "start" ? location.pathname : `#${id}`;
     history.replaceState(null, "", url);
@@ -66,19 +70,30 @@ export default function TreeWorld({ html, signs, stations }: { html: string; sig
 
   const onDown = (e: React.PointerEvent) => {
     if ((e.target as HTMLElement).closest("a,button")) return;
-    dragRef.current = { sx: e.clientX, sy: e.clientY, ox: drag.x, oy: drag.y };
+    dragRef.current = { sx: e.clientX, sy: e.clientY, ox: drag.x, oy: drag.y, x: drag.x, y: drag.y, active: false };
     (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
-    setDragging(true);
   };
   const onMove = (e: React.PointerEvent) => {
     const d = dragRef.current;
     if (!d) return;
+    const dx = e.clientX - d.sx;
+    const dy = e.clientY - d.sy;
+    if (!d.active && Math.hypot(dx, dy) < 4) return;
+    if (!d.active) {
+      d.active = true;
+      worldRef.current?.classList.add("is-dragging");
+    }
     const clamp = (v: number) => Math.max(-500, Math.min(500, v));
-    setDrag({ x: clamp(d.ox + e.clientX - d.sx), y: clamp(d.oy + e.clientY - d.sy) });
+    d.x = clamp(d.ox + dx);
+    d.y = clamp(d.oy + dy);
+    worldRef.current?.style.setProperty("--drag-x", `${d.x}px`);
+    worldRef.current?.style.setProperty("--drag-y", `${d.y}px`);
   };
   const onUp = () => {
+    const d = dragRef.current;
     dragRef.current = null;
-    setDragging(false);
+    if (d?.active) setDrag({ x: d.x, y: d.y });
+    worldRef.current?.classList.remove("is-dragging");
   };
 
   const tx = -st.cx * CW * font;
@@ -88,9 +103,9 @@ export default function TreeWorld({ html, signs, stations }: { html: string; sig
     <div className="tree-shell" style={{ fontSize: font }} onPointerDown={onDown} onPointerMove={onMove} onPointerUp={onUp} onPointerCancel={onUp}>
       <div
         ref={worldRef}
-        className={`tree-world${dragging ? " is-dragging" : ""}`}
+        className="tree-world"
         style={{
-          transform: `translate(calc(50vw + ${drag.x}px), calc(${phone ? "45svh" : "50svh"} + ${drag.y}px)) translate(${tx}px, ${ty}px)`,
+          transform: `translate(calc(50vw + var(--drag-x, ${drag.x}px)), calc(${phone ? "45svh" : "50svh"} + var(--drag-y, ${drag.y}px))) translate(${tx}px, ${ty}px)`,
         }}
       >
         <pre className="tree-art" aria-hidden="true" dangerouslySetInnerHTML={{ __html: html }} />
