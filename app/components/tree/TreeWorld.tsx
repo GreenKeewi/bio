@@ -33,10 +33,11 @@ export default function TreeWorld({ html, signs, stations }: { html: string; sig
   const font = phone ? baseFont * Math.min(1.3, (vw - 24) / (st.fit * CW * baseFont)) : baseFont;
 
   const [drag, setDrag] = useState({ x: 0, y: 0 });
-  const [dragging, setDragging] = useState(false);
   const dragRef = useRef<{ sx: number; sy: number; ox: number; oy: number; x: number; y: number; active: boolean } | null>(null);
   const worldRef = useRef<HTMLDivElement>(null);
 
+  // is-ready / is-dragging are toggled on the DOM directly; keep className static so a
+  // re-render never strips is-ready (which would drop the world to opacity 0).
   // First paint lands on the right branch with no pan, then motion turns on.
   useEffect(() => {
     const el = worldRef.current;
@@ -80,7 +81,7 @@ export default function TreeWorld({ html, signs, stations }: { html: string; sig
     if (!d.active && Math.hypot(dx, dy) < 4) return;
     if (!d.active) {
       d.active = true;
-      setDragging(true);
+      worldRef.current?.classList.add("is-dragging");
     }
     const clamp = (v: number) => Math.max(-500, Math.min(500, v));
     d.x = clamp(d.ox + dx);
@@ -92,7 +93,7 @@ export default function TreeWorld({ html, signs, stations }: { html: string; sig
     const d = dragRef.current;
     dragRef.current = null;
     if (d?.active) setDrag({ x: d.x, y: d.y });
-    setDragging(false);
+    worldRef.current?.classList.remove("is-dragging");
   };
 
   const tx = -st.cx * CW * font;
@@ -102,7 +103,7 @@ export default function TreeWorld({ html, signs, stations }: { html: string; sig
     <div className="tree-shell" style={{ fontSize: font }} onPointerDown={onDown} onPointerMove={onMove} onPointerUp={onUp} onPointerCancel={onUp}>
       <div
         ref={worldRef}
-        className={`tree-world${dragging ? " is-dragging" : ""}`}
+        className="tree-world"
         style={{
           transform: `translate(calc(50vw + var(--drag-x, ${drag.x}px)), calc(${phone ? "45svh" : "50svh"} + var(--drag-y, ${drag.y}px))) translate(${tx}px, ${ty}px)`,
         }}
